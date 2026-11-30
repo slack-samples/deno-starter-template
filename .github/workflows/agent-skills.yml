@@ -19,17 +19,21 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.x
-      - name: Update the skills in each skills-lock.json to the latest release
+      - name: Find the latest skills plugin release
         id: skills
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="$(gh release view --repo slackapi/slack-skills-plugin --json tagName --jq .tagName)"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Update the skills in each skills-lock.json to the latest release
+        env:
+          TAG: ${{ steps.skills.outputs.tag }}
+        run: |
           while IFS= read -r lock; do
             (
               cd "$(dirname "$lock")"
-              npx --yes skills@1 add "slackapi/slack-skills-plugin#$tag" --skill '*' --agent universal --agent claude-code --copy --yes < /dev/null
+              npx --yes skills@1 add "slackapi/slack-skills-plugin#$TAG" --skill '*' --agent universal --agent claude-code --copy --yes < /dev/null
               skills="$(jq -r '.skills | to_entries[] | select(.value.source == "slackapi/slack-skills-plugin") | .key' skills-lock.json)"
               [ -n "$skills" ]
               for skill in $skills; do diff -rq ".agents/skills/$skill" ".claude/skills/$skill"; done
